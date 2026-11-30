@@ -1,11 +1,7 @@
-import { lazy, Suspense, memo } from "react";
-import {
-  createBrowserRouter,
-  RouterProvider,
-  Navigate,
-} from "react-router-dom";
-import { useUser } from "./context/UserContext";
 import "./App.css";
+import { useUser } from "./context/UserContext";
+import { lazy, Suspense, memo } from "react";
+import { createBrowserRouter, RouterProvider, Navigate, } from "react-router-dom";
 
 // ── Lazy-loaded routes (code split per route) ─────────────────────────────
 const DirectoryView = lazy(() => import("./pages/DirectoryViewPage"));
@@ -68,9 +64,12 @@ const PageSpinner = ({ message = "Loading…" }) => (
 
 // ── Route guards (memoized to avoid re-renders on unrelated state changes) ─
 const PublicRoute = memo(function PublicRoute({ children }) {
-  const { user, loading } = useUser();
-  if (loading) return <PageSpinner message="Checking Authentication…" />;
+  const { user, loading, hadHint } = useUser();
   if (user) return <Navigate to="/directory" replace />;
+  // Only show the checking screen if this browser previously had a session.
+  // No hint = show login/register instantly (check still runs in background).
+  if (loading && hadHint)
+    return <PageSpinner message="Checking Authentication…" />;
   return children;
 });
 
@@ -118,7 +117,7 @@ const router = createBrowserRouter([
     path: "/directory",
     element: (
       <PrivateRoute>
-        <Suspense fallback={<PageSpinner />}>
+        <Suspense fallback={<PageSpinner message="Checking Authentication…" />}>
           <DirectoryView />
         </Suspense>
       </PrivateRoute>
