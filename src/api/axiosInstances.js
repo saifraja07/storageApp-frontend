@@ -1,4 +1,5 @@
 import axios from "axios";
+import { clearAuthHint } from "../utils/authHint";
 
 export const BASE_URL = import.meta.env.VITE_BACKEND_BASE_URL;
 
@@ -24,6 +25,7 @@ axiosWithCreds.interceptors.response.use(
 
     if (status === 401 && !skip && !isAuthPage && !isRedirectingToLogin) {
       isRedirectingToLogin = true;
+      clearAuthHint();
       window.location.href = "/login";
     }
 
