@@ -1,5 +1,5 @@
 import { Trash2 } from "lucide-react";
-import { bulkDeleteItems } from "../api/userApi";
+import { bulkDeleteItems, bulkMoveItems } from "../api/userApi";
 import { BASE_URL } from "../api/axiosInstances";
 import { usePage } from "../hooks/usePage";
 import { useIsMobile } from "../hooks/useIsMobile";
@@ -17,6 +17,7 @@ import {
 } from "../api/directoryApi";
 import {
   deleteFile,
+  moveFile,
   renameFile,
   uploadCancel,
   uploadComplete,
@@ -40,6 +41,7 @@ import SelectionPropertiesModal from "../components/SelectionPropertiesModal";
 import UploadProgressBar from "../components/UploadProgressBar";
 import DirectoryToolbar from "../components/directory/DirectoryToolbar";
 import MobileActionBar from "../components/directory/MobileActionBar";
+import MoveActionBar from "../components/directory/MoveActionBar";
 import DirectoryGrid from "../components/directory/DirectoryGrid";
 import Pagination from "../components/Pagination";
 import * as uploadManager from "../utils/uploadManager";
@@ -78,6 +80,8 @@ function invalidateDirAndAncestors(userId, targetDirId, breadcrumbs) {
     if (id) invalidateDir(userId, id);
   });
 }
+
+const noop = () => {};
 
 // ── Upload pool — pure function, no component state needed ────────────────
 function createPool(limit) {
@@ -204,6 +208,10 @@ export default function DirectoryView() {
   const [selectedItems, setSelectedItems] = useState([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [bulkConfirm, setBulkConfirm] = useState(false);
+  // Set while the user is choosing where to move items. The destination is
+  // always the folder that is open, so only the source is stored.
+  const [pendingMove, setPendingMove] = useState(null);
+  const [isMoving, setIsMoving] = useState(false);
 
   const fileInputRef = useRef(null);
   const dragCounter = useRef(0);
@@ -656,6 +664,83 @@ export default function DirectoryView() {
     setSelectedItems([]);
   }, []);
 
+  const handleStartMove = useCallback(
+    (items) => {
+      exitSelection();
+      setPendingMove({
+        itemsToMove: items.map((item) => ({
+          id: String(item._id || item.id),
+          name: item.name,
+          isDirectory: Boolean(item.isDirectory),
+        })),
+        fromDirId: dirIdRef.current,
+        fromBreadcrumbs: breadcrumbsRef.current,
+      });
+    },
+    [exitSelection],
+  );
+
+  const handleCancelMove = useCallback(() => setPendingMove(null), []);
+
+  async function handleConfirmMove() {
+    if (!pendingMove || isMoving) return;
+    const { itemsToMove, fromDirId, fromBreadcrumbs } = pendingMove;
+    const destinationDirId = dirId;
+    const destinationBreadcrumbs = breadcrumbs;
+    const [firstItem] = itemsToMove;
+    setIsMoving(true);
+    try {
+      let moved = itemsToMove.length;
+      let skipped = 0;
+      if (moved === 1 && !firstItem.isDirectory) {
+        await moveFile(firstItem.id, destinationDirId);
+      } else {
+        ({ moved, skipped } = await bulkMoveItems({
+          fileIds: itemsToMove.filter((i) => !i.isDirectory).map((i) => i.id),
+          directoryIds: itemsToMove.filter((i) => i.isDirectory).map((i) => i.id),
+          destinationDirId,
+        }));
+      }
+      // Sizes change in both directory chains. A moved folder also changes the
+      // breadcrumbs cached for everything inside it, so those pages go too.
+      if (itemsToMove.some((i) => i.isDirectory)) dirCache.clear();
+      else {
+        invalidateDirAndAncestors(user?.id, fromDirId, fromBreadcrumbs);
+        invalidateDirAndAncestors(user?.id, destinationDirId, destinationBreadcrumbs);
+      }
+      setPendingMove(null);
+      toast.success(
+        itemsToMove.length === 1
+          ? `"${firstItem.name}" moved`
+          : `${moved} item${moved !== 1 ? "s" : ""} moved${skipped ? `, ${skipped} skipped` : ""}`,
+      );
+      if (dirIdRef.current === destinationDirId)
+        loadDirectory({ force: true, silent: true });
+    } catch (err) {
+      toast.error(getErr(err));
+    } finally {
+      setIsMoving(false);
+    }
+  }
+
+  // Why the open folder can't be the destination right now (null = it can).
+  let moveBlockedReason = null;
+  if (pendingMove) {
+    const sourceFolderIds = pendingMove.itemsToMove
+      .filter((i) => i.isDirectory)
+      .map((i) => i.id);
+    if ((pendingMove.fromDirId || "root") === (dirId || "root"))
+      moveBlockedReason = "Already in this folder";
+    else if (
+      sourceFolderIds.some(
+        (id) =>
+          id === dirId ||
+          breadcrumbs.some((crumb) => String(crumb._id || crumb.id) === id),
+      )
+    )
+      moveBlockedReason = "A folder can't be moved into itself";
+  }
+
   const handleRefresh = useCallback(
     () => loadDirectory({ force: true, silent: true, showSkeleton: true }),
     [loadDirectory],
@@ -847,10 +932,11 @@ export default function DirectoryView() {
       toggleSelect,
       handleItemClick,
       openRename,
+      handleStartMove: pendingMove ? undefined : handleStartMove,
       setDeleteItem,
       setDetailsItem,
       loadingItems,
-      onGestureSelect: selectViaGesture,
+      onGestureSelect: pendingMove ? noop : selectViaGesture,
     }),
     [
       selectionMode,
@@ -858,11 +944,29 @@ export default function DirectoryView() {
       toggleSelect,
       handleItemClick,
       openRename,
+      pendingMove,
+      handleStartMove,
       setDeleteItem,
       setDetailsItem,
       loadingItems,
       selectViaGesture,
     ],
+  );
+
+  const moveActionBar = pendingMove && (
+    <MoveActionBar
+      isMobile={isMobile}
+      itemLabel={
+        pendingMove.itemsToMove.length === 1
+          ? pendingMove.itemsToMove[0].name
+          : `${pendingMove.itemsToMove.length} items`
+      }
+      blockedReason={moveBlockedReason}
+      isMoving={isMoving}
+      isDisabled={loading}
+      onCancel={handleCancelMove}
+      onConfirm={handleConfirmMove}
+    />
   );
 
   // ══════════════════════════════════════════════════════════════════════════
@@ -896,17 +1000,19 @@ export default function DirectoryView() {
                 onUploadClick={() => fileInputRef.current?.click()}
                 onCreateDir={() => setShowCreateDir(true)}
               />
+              {moveActionBar}
             </>
           )}
 
-          {/* Mobile bottom action bar */}
+          {/* Mobile: progress + move bar sit in the page, the bottom bar stays fixed */}
           {isMobile && (
             <>
+              <UploadProgressBar />
+              {moveActionBar}
               <MobileActionBar
                 onUploadClick={() => fileInputRef.current?.click()}
                 onCreateDir={() => setShowCreateDir(true)}
               />
-              <UploadProgressBar />
             </>
           )}
 
@@ -919,7 +1025,7 @@ export default function DirectoryView() {
             viewMode={viewMode}
             setViewMode={setViewMode}
             selectionMode={selectionMode}
-            setSelectionMode={setSelectionMode}
+            setSelectionMode={(value) => !pendingMove && setSelectionMode(value)}
             selectedItems={selectedItems}
             setSelectedItems={setSelectedItems}
             directoriesList={directoriesList}
@@ -927,6 +1033,7 @@ export default function DirectoryView() {
             realItems={realItems}
             bulkLoading={bulkLoading}
             onBulkConfirm={() => setBulkConfirm(true)}
+            onBulkMove={handleStartMove}
             onProperties={() => setShowSelectionProperties(true)}
             loading={loading}
             listRefreshing={listRefreshing}

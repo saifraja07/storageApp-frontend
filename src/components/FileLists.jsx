@@ -62,6 +62,7 @@ export const FileRow = memo(function FileRow({
   setDetailsItem,
   setDeleteItem,
   openRename,
+  handleStartMove,
   handleItemClick,
   toggleSelect,
   selectionMode,
@@ -247,6 +248,7 @@ export const FileRow = memo(function FileRow({
           <ThreeDotMenu
             item={item}
             onRename={() => openRename(item)}
+            onMove={handleStartMove ? () => handleStartMove([item]) : undefined}
             onDelete={() => setDeleteItem(item)}
             onDetails={() => setDetailsItem(item)}
             onDownload={() => {
@@ -271,6 +273,7 @@ export const FileCard = memo(function FileCard({
   setDetailsItem,
   setDeleteItem,
   openRename,
+  handleStartMove,
   handleItemClick,
   toggleSelect,
   selectionMode,
@@ -408,6 +411,7 @@ export const FileCard = memo(function FileCard({
           <ThreeDotMenu
             item={item}
             onRename={() => openRename(item)}
+            onMove={handleStartMove ? () => handleStartMove([item]) : undefined}
             onDelete={() => setDeleteItem(item)}
             onDetails={() => setDetailsItem(item)}
             onDownload={() => {

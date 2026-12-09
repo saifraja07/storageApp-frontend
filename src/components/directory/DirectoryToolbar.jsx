@@ -22,6 +22,7 @@ const DirectoryToolbar = memo(function DirectoryToolbar({
   realItems,
   bulkLoading,
   onBulkConfirm,
+  onBulkMove,
   onProperties,
   loading,
   listRefreshing,
@@ -88,6 +89,7 @@ const DirectoryToolbar = memo(function DirectoryToolbar({
               onToggleSelectAll={() =>
                 setSelectedItems(allSelected ? [] : selectableRealItems)
               }
+              onMove={() => selectedItems.length && onBulkMove(selectedItems)}
               onDelete={() => selectedItems.length && onBulkConfirm()}
               onProperties={onProperties}
               onCancelSelection={onCancelSelection}
