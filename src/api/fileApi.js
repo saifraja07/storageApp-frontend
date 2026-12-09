@@ -12,6 +12,13 @@ export const renameFile = async (fileId, newFilename) => {
   return data;
 };
 
+export const moveFile = async (fileId, destinationDirId) => {
+  const { data } = await axiosWithCreds.patch(`/files/${fileId}/move`, {
+    destinationDirId: destinationDirId || null,
+  });
+  return data;
+};
+
 export const uploadInitiate = async (metaData) => {
   const { data } = await axiosWithCreds.post("/files/uploads/initiate", metaData);
   return data;

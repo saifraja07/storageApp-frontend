@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { EllipsisVertical, Download, Pencil, Info, Trash2 } from "lucide-react";
+import { EllipsisVertical, Download, FolderInput, Pencil, Info, Trash2 } from "lucide-react";
 
 // ── Three-dot menu ────────────────────────────────────────────────────────────
-function ThreeDotMenu({ item, onRename, onDelete, onDetails, onDownload }) {
+function ThreeDotMenu({ item, onRename, onMove, onDelete, onDetails, onDownload }) {
   const [open, setOpen] = useState(false);
   const [openUp, setOpenUp] = useState(false);
 
@@ -32,6 +32,8 @@ function ThreeDotMenu({ item, onRename, onDelete, onDetails, onDownload }) {
       action: onRename,
     },
 
+    ...(onMove ? [{ label: "Move", icon: FolderInput, action: onMove }] : []),
+
     {
       label: "Details",
       icon: Info,
@@ -58,7 +60,7 @@ function ThreeDotMenu({ item, onRename, onDelete, onDetails, onDownload }) {
         onClick={(e) => {
           const rect = e.currentTarget.getBoundingClientRect();
 
-          const menuHeight = 180;
+          const menuHeight = 215;
 
           setOpenUp(rect.bottom + menuHeight > window.innerHeight);
 

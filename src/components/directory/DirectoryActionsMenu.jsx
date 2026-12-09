@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Ellipsis, ListChecks, CheckCheck, ListX, Trash2, X, Info } from "lucide-react";
+import { Ellipsis, FolderInput, ListChecks, CheckCheck, ListX, Trash2, X, Info } from "lucide-react";
 
 // ── Toolbar ⋯ menu ────────────────────────────────────────────────────────
 // One trigger, two menus:
@@ -24,6 +24,7 @@ const DirectoryActionsMenu = memo(function DirectoryActionsMenu({
   bulkLoading,
   onStartSelection,
   onToggleSelectAll,
+  onMove,
   onDelete,
   onProperties,
   onCancelSelection,
@@ -167,6 +168,17 @@ const DirectoryActionsMenu = memo(function DirectoryActionsMenu({
               >
                 <Info size={15} aria-hidden="true" />
                 Properties
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={!canDelete}
+                onClick={run(onMove)}
+                className={`${ITEM_CLASS} text-(--text)`}
+                style={{ padding: "9px 12px" }}
+              >
+                <FolderInput size={15} aria-hidden="true" />
+                Move ({selectedCount})
               </button>
               <button
                 type="button"

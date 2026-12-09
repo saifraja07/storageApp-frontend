@@ -23,6 +23,15 @@ export const deleteAccount = async () => {
   return data;
 };
 
+export async function bulkMoveItems({ fileIds, directoryIds, destinationDirId }) {
+  const { data } = await axiosWithCreds.post("/users/me/bulk-move", {
+    fileIds,
+    directoryIds,
+    destinationDirId: destinationDirId || null,
+  });
+  return data;
+}
+
 export async function bulkDeleteItems({ fileIds, directoryIds }) {
   const { data } = await axiosWithCreds.post("/users/me/bulk-delete", {
     fileIds,
